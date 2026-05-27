@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#050B14">
+<title>Solar PV Analysis Dashboard · Pokémon Sun &amp; Moon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Fredoka:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root {
+    --sun-gold:   #F5A623;
+    --sun-gold2:  #FFD04E;
+    --sun-orange: #FF7A00;
+    --moon-blue:  #1A3A6B;
+    --moon-blue2: #2B5BA8;
+    --moon-cyan:  #5BBFFF;
+    --moon-cyan2: #A8DCFF;
+    --alola-teal: #00C9B1;
+    --alola-pink: #FF6BA8;
+    --alola-red:  #E02020;
+    --alola-green:#2ECC71;
+    --dusk-bg:    #0D1B3E;
+    --dusk-bg2:   #112256;
+    --dusk-card:  #172E6C;
+    --dusk-card2: #1E3E8A;
+    --dusk-border:#2B5BA8;
+    --dusk-border2:#5BBFFF;
+    --text:       #FFF8E7;
+    --text2:      #C8DEFF;
+    --text3:      #7AAAD4;
+    --glow-sun:   0 0 20px rgba(245,166,35,0.45);
+    --glow-moon:  0 0 20px rgba(91,191,255,0.35);
+  }
+  /* DPI / density scaling */
+  @media screen and (-webkit-min-device-pixel-ratio: 2),
+        screen and (min-resolution: 192dpi) {
+    :root { font-size: 15px; }
+    .stat-value { font-size: 24px; }
+    .power-num  { font-size: 26px; }
+  }
+  @media screen and (-webkit-min-device-pixel-ratio: 3),
+        screen and (min-resolution: 288dpi) {
+    :root { font-size: 14px; }
+    .stat-value { font-size: 22px; }
+    .power-num  { font-size: 22px; }
+  }
+
+  /* Small phones (< 400px) */
+  @media (max-width: 400px) {
+    .wrapper { padding: 0 10px 40px; }
+    header { padding: 20px 0 16px; flex-direction: column; align-items: flex-start; }
+    h1 { font-size: 20px; }
+    .tagline { font-size: 6px; }
+    .stats-row { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .stat-card { padding: 12px 10px; }
+    .stat-value { font-size: 20px; }
+    .stat-label { font-size: 6px; }
+    .chart-card { padding: 16px 12px; }
+    .btn { font-size: 6px; padding: 5px 8px; }
+    .btn-group { gap: 4px; }
+    .simulator-grid { grid-template-columns: 1fr; }
+    .calc-tabs { gap: 4px; }
+    .calc-tab { font-size: 6px; padding: 6px 8px; }
+    .calc-inputs { grid-template-columns: 1fr 1fr; }
+    .author-cards { flex-direction: column; align-items: center; }
+    .author-card { min-width: unset; width: 100%; max-width: 280px; }
+    .author-divider-v { flex-direction: row; gap: 12px; }
+    .pika-wrap { width: 64px; height: 64px; }
+    .pika-sprite { width: 52px; height: 52px; }
+  }
+
+  /* Mid phones (400px–600px) */
+  @media (min-width: 400px) and (max-width: 600px) {
+    .wrapper { padding: 0 14px 48px; }
+    h1 { font-size: 24px; }
+    .stats-row { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat-value { font-size: 22px; }
+    .simulator-grid { grid-template-columns: 1fr; }
+    .author-cards { flex-direction: column; align-items: center; }
+    .author-card { min-width: unset; width: 100%; max-width: 320px; }
+    .author-divider-v { flex-direction: row; gap: 16px; }
+    .calc-inputs { grid-template-columns: 1fr 1fr; }
+  }
+
+  /* Tablets portrait (600px–900px) */
+  @media (min-width: 600px) and (max-width: 900px) {
+    .stats-row { grid-template-columns: repeat(3, 1fr); }
+    .simulator-grid { grid-template-columns: 1fr; }
+    .calc-inputs { grid-template-columns: repeat(3, 1fr); }
+    .author-cards { gap: 16px; }
+  }
+
+  /* Touch: bigger tap targets */
+  @media (hover: none) and (pointer: coarse) {
+    .btn, .calc-tab, .calc-btn {
+      min-height: 44px;
+      min-width: 44px;
+      padding: 10px 14px;
+    }
+    input[type=range] { height: 12px; }
+    input[type=range]::-webkit-slider-thumb { width: 36px; height: 36px; }
+    .manual-input { font-size: 16px; } /* prevents iOS zoom on focus */
+    .calc-input-group input { font-size: 16px; } /* same */
+  }
+
+  /* Landscape phones */
+  @media (max-height: 500px) and (orientation: landscape) {
+    header { padding: 12px 0; margin-bottom: 16px; }
+    .stats-row { grid-template-columns: repeat(5, 1fr); }
+    .simulator-grid { grid-template-columns: 1fr 1fr; }
+    .chart-wrap { min-height: 180px; }
+  }
+
+  /* Safe area for notch/punch-hole/gesture bar */
+  @supports (padding: env(safe-area-inset-bottom)) {
+    .wrapper {
+      padding-left:  max(20px, env(safe-area-inset-left));
+      padding-right: max(20px, env(safe-area-inset-right));
+      padding-bottom: max(60px, calc(env(safe-area-inset-bottom) + 40px));
+    }
+    footer {
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+  }
+  
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--dusk-bg);
+    color: var(--text);
+    font-family: 'Fredoka', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: radial-gradient(circle, rgba(91,191,255,0.06) 1px, transparent 1px);
+    background-size: 32px 32px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 320px;
+    background: linear-gradient(180deg, rgba(245,166,35,0.06) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .wrapper { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 0 24px 60px; }
+
+  /* HEADER */
+  header {
+    padding: 36px 0 28px;
+    border-bottom: 2px solid var(--dusk-border);
+    margin-bottom: 36px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .tagline { font-size: 8px; letter-spacing: 3px; text-transform: uppercase; color: var(--sun-gold); margin-bottom: 10px; font-family: 'Press Start 2P', monospace; line-height: 2; }
+  h1 { font-size: clamp(22px, 4vw, 40px); font-weight: 700; line-height: 1.1; background: linear-gradient(135deg, var(--sun-gold2) 30%, var(--moon-cyan)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .header-meta { font-size: 10px; color: var(--text3); font-family: 'Space Mono', monospace; text-align: right; line-height: 1.9; }
+  .status-dot { display: inline-block; width: 7px; height: 7px; background: var(--alola-green); border-radius: 50%; margin-right: 5px; box-shadow: 0 0 8px var(--alola-green); animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  @keyframes bolt-pulse {
+  0%   { filter: drop-shadow(0 0 6px #FFE03A) drop-shadow(0 0 14px #F5A623) drop-shadow(0 0 28px #FF7A00); opacity: 1; }
+  50%  { filter: drop-shadow(0 0 2px #FFE03A) drop-shadow(0 0 5px #F5A623); opacity: 0.5; }
+  100% { filter: drop-shadow(0 0 6px #FFE03A) drop-shadow(0 0 14px #F5A623) drop-shadow(0 0 28px #FF7A00); opacity: 1; }
+  }
+  .lightning-bolt { animation: bolt-pulse 1.2s ease-in-out infinite; display: block; }
+
+  /* DIVIDER */
+  .divider { display: flex; align-items: center; gap: 14px; margin: 40px 0 24px; }
+  .divider-num { font-family: 'Press Start 2P', monospace; font-size: 8px; color: var(--sun-gold); white-space: nowrap; line-height: 2; }
+  .divider-line { flex: 1; height: 1px; background: linear-gradient(90deg, var(--dusk-border), transparent); }
+
+  /* STAT CARDS */
+  .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 32px; }
+  .stat-card { background: var(--dusk-card); border: 1px solid var(--dusk-border); border-radius: 12px; padding: 18px 20px; position: relative; overflow: hidden; transition: border-color .2s, transform .2s; }
+  .stat-card:hover { border-color: var(--dusk-border2); transform: translateY(-3px); }
+  .stat-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+  .stat-card.sun::before   { background: linear-gradient(90deg, transparent, var(--sun-gold), transparent); }
+  .stat-card.moon::before  { background: linear-gradient(90deg, transparent, var(--moon-cyan), transparent); }
+  .stat-card.green::before { background: linear-gradient(90deg, transparent, var(--alola-green), transparent); }
+  .stat-card.red::before   { background: linear-gradient(90deg, transparent, var(--alola-red), transparent); }
+  .stat-label { font-size: 8px; letter-spacing: 1px; text-transform: uppercase; color: var(--text3); font-family: 'Press Start 2P', monospace; margin-bottom: 10px; line-height: 1.8; }
+  .stat-value { font-size: 28px; font-weight: 700; line-height: 1; }
+  .stat-card.sun .stat-value   { color: var(--sun-gold2); }
+  .stat-card.moon .stat-value  { color: var(--moon-cyan); }
+  .stat-card.green .stat-value { color: var(--alola-green); }
+  .stat-card.red .stat-value   { color: var(--alola-red); }
+  .stat-sub { font-size: 9px; color: var(--text3); margin-top: 6px; font-family: 'Space Mono', monospace; }
+
+  /* SECTIONS */
+  .section-label { font-size: 8px; letter-spacing: 2px; text-transform: uppercase; color: var(--sun-gold); font-family: 'Press Start 2P', monospace; margin-bottom: 8px; line-height: 2; }
+  .section-title { font-size: clamp(16px, 2.5vw, 22px); font-weight: 700; color: var(--text); margin-bottom: 4px; }
+  .section-desc  { font-size: 13px; color: var(--text3); margin-bottom: 20px; max-width: 600px; }
+
+  /* CARDS */
+  .chart-card { background: var(--dusk-card); border: 1px solid var(--dusk-border); border-radius: 16px; padding: 28px; margin-bottom: 24px; position: relative; overflow: hidden; }
+  .chart-card::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at top right, rgba(245,166,35,0.05) 0%, transparent 60%); pointer-events: none; }
+  .card-header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+  .card-title { font-size: 8px; color: var(--text3); font-family: 'Press Start 2P', monospace; line-height: 2; }
+  .card-title span { color: var(--text); font-size: 17px; font-weight: 700; display: block; margin-top: 6px; font-family: 'Fredoka', sans-serif; }
+
+  /* BUTTONS */
+  .btn-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .btn { padding: 6px 12px; border-radius: 4px; border: 2px solid var(--dusk-border2); background: var(--dusk-bg2); color: var(--text3); font-size: 8px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; cursor: pointer; transition: all .2s; font-family: 'Press Start 2P', monospace; line-height: 1.8; }
+  .btn:hover { border-color: var(--moon-cyan); color: var(--moon-cyan); }
+  .btn.active { background: var(--moon-blue2); border-color: var(--moon-cyan); color: #FFF8E7; box-shadow: var(--glow-moon); }
+  .btn.sun.active { background: var(--sun-orange); border-color: var(--sun-gold); color: #FFF8E7; box-shadow: var(--glow-sun); }
+  .separator { width: 1px; height: 20px; background: var(--dusk-border); margin: 0 4px; }
+
+  /* LEGEND */
+  .legend { display: flex; gap: 20px; margin-bottom: 16px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text2); font-family: 'Space Mono', monospace; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+
+  .chart-wrap { position: relative; }
+  canvas { max-width: 100%; }
+
+  /* FORMULA STRIP */
+  .formula-strip { background: var(--dusk-bg2); border: 1px solid var(--dusk-border); border-radius: 10px; padding: 14px 18px; margin-bottom: 24px; font-family: 'Space Mono', monospace; font-size: 11px; color: var(--text3); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .formula-strip .f { color: var(--sun-gold2); font-weight: 600; }
+  .formula-strip .eq { color: var(--text2); }
+
+  /* POKEBALL SLIDER */
+  .slider-block { margin-bottom: 28px; }
+  .slider-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 10px; }
+  .slider-name { font-size: 8px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text2); font-family: 'Press Start 2P', monospace; line-height: 1.8; }
+  .slider-val { font-size: 18px; font-weight: 700; color: var(--sun-gold2); font-family: 'Fredoka', sans-serif; white-space: nowrap; }
+  .slider-val.moon { color: var(--moon-cyan); }
+  .slider-input-row { display: flex; align-items: center; gap: 10px; }
+  .slider-input-row input[type=range] { flex: 1; }
+  .manual-input { width: 80px; background: var(--dusk-bg2); border: 2px solid var(--dusk-border2); border-radius: 6px; color: var(--sun-gold2); font-family: 'Fredoka', sans-serif; font-size: 14px; font-weight: 700; text-align: center; padding: 4px 6px; outline: none; transition: border-color .2s; }
+  .manual-input.moon { color: var(--moon-cyan); }
+  .manual-input:focus { border-color: var(--sun-gold); }
+  .manual-input.moon:focus { border-color: var(--moon-cyan); }
+
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 8px; background: linear-gradient(90deg, var(--moon-blue2), var(--dusk-border)); border-radius: 2px; outline: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; border-radius: 0; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' shape-rendering='crispEdges'%3E%3Crect x='4' y='0' width='6' height='2' fill='%23EE1515'/%3E%3Crect x='2' y='2' width='10' height='2' fill='%23EE1515'/%3E%3Crect x='1' y='4' width='12' height='2' fill='%23EE1515'/%3E%3Crect x='0' y='6' width='14' height='2' fill='%23111'/%3E%3Crect x='1' y='8' width='12' height='2' fill='%23fff'/%3E%3Crect x='2' y='10' width='10' height='2' fill='%23fff'/%3E%3Crect x='4' y='12' width='6' height='2' fill='%23fff'/%3E%3Crect x='5' y='5' width='4' height='4' fill='%23111'/%3E%3Crect x='6' y='5' width='2' height='4' fill='%23555'/%3E%3Crect x='5' y='6' width='4' height='2' fill='%23555'/%3E%3C/svg%3E"); background-size: cover; image-rendering: pixelated; transition: transform .15s; background-color: transparent; }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+  input[type=range].moon-range { background: linear-gradient(90deg, var(--moon-blue), var(--dusk-border)); }
+  input[type=range].moon-range::-webkit-slider-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' shape-rendering='crispEdges'%3E%3Crect x='4' y='0' width='6' height='2' fill='%235BBFFF'/%3E%3Crect x='2' y='2' width='10' height='2' fill='%235BBFFF'/%3E%3Crect x='1' y='4' width='12' height='2' fill='%235BBFFF'/%3E%3Crect x='0' y='6' width='14' height='2' fill='%23111'/%3E%3Crect x='1' y='8' width='12' height='2' fill='%23fff'/%3E%3Crect x='2' y='10' width='10' height='2' fill='%23fff'/%3E%3Crect x='4' y='12' width='6' height='2' fill='%23fff'/%3E%3Crect x='5' y='5' width='4' height='4' fill='%23111'/%3E%3Crect x='6' y='5' width='2' height='4' fill='%23555'/%3E%3Crect x='5' y='6' width='4' height='2' fill='%23555'/%3E%3C/svg%3E"); }
+  .range-ticks { display: flex; justify-content: space-between; margin-top: 4px; }
+  .range-ticks span { font-size: 8px; color: var(--text3); font-family: 'Press Start 2P', monospace; line-height: 2; }
+
+  /* SIMULATOR */
+  .simulator-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media(max-width:700px){ .simulator-grid { grid-template-columns: 1fr; } }
+
+  .power-display { background: var(--dusk-bg2); border: 1px solid var(--dusk-border); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  .power-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--dusk-border); }
+  .power-row:last-child { border-bottom: none; }
+  .power-label { font-size: 11px; color: var(--text3); font-family: 'Space Mono', monospace; }
+  .power-label strong { display: block; font-size: 13px; color: var(--text2); font-weight: 600; margin-top: 2px; }
+  .power-num { font-size: 32px; font-weight: 700; font-family: 'Fredoka', sans-serif; }
+  .power-num.sun  { color: var(--sun-gold2); }
+  .power-num.moon { color: var(--moon-cyan); }
+  .power-unit { font-size: 14px; color: var(--text3); margin-left: 4px; }
+  .gain-badge { display: inline-flex; align-items: center; gap: 6px; background: rgba(46,204,113,.12); border: 2px solid rgba(46,204,113,.4); border-radius: 4px; padding: 8px 16px; font-family: 'Press Start 2P', monospace; font-size: 9px; font-weight: 600; color: var(--alola-green); margin-top: 12px; line-height: 2; }
+  .gain-badge.neg { background: rgba(224,32,32,.12); border-color: rgba(224,32,32,.4); color: var(--alola-red); }
+  .metrics-table { width: 100%; margin-top: 16px; }
+  .metrics-table td { padding: 8px 0; font-size: 10px; font-family: 'Space Mono', monospace; border-bottom: 1px solid var(--dusk-border); }
+  .metrics-table td:last-child { text-align: right; font-weight: 600; }
+  .metrics-table .m-label { color: var(--text3); }
+  .metrics-table .m-val-sun  { color: var(--sun-gold2); }
+  .metrics-table .m-val-moon { color: var(--moon-cyan); }
+  .eff-bar-wrap { margin-top: 20px; }
+  .eff-label { font-size: 8px; color: var(--text3); font-family: 'Press Start 2P', monospace; margin-bottom: 6px; display: flex; justify-content: space-between; line-height: 2; }
+  .eff-bar { height: 8px; background: var(--dusk-border); border-radius: 2px; overflow: hidden; margin-bottom: 10px; image-rendering: pixelated; }
+  .eff-fill { height: 100%; border-radius: 2px; transition: width .4s cubic-bezier(.4,0,.2,1); }
+  .eff-fill.sun  { background: linear-gradient(90deg, var(--sun-orange), var(--sun-gold2)); }
+  .eff-fill.moon { background: linear-gradient(90deg, var(--moon-blue2), var(--moon-cyan)); }
+
+  /* CALCULATOR */
+  .calc-section { background: var(--dusk-card); border: 1px solid var(--dusk-border); border-radius: 16px; padding: 28px; margin-bottom: 24px; }
+  .calc-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 24px; }
+  .calc-tab { padding: 8px 14px; border-radius: 4px; border: 2px solid var(--dusk-border2); background: var(--dusk-bg2); color: var(--text3); font-size: 8px; cursor: pointer; font-family: 'Press Start 2P', monospace; transition: all .2s; line-height: 1.8; }
+  .calc-tab:hover { border-color: var(--sun-gold); color: var(--sun-gold); }
+  .calc-tab.active { background: var(--moon-blue2); border-color: var(--moon-cyan); color: #fff; box-shadow: var(--glow-moon); }
+  .calc-panel { display: none; }
+  .calc-panel.active { display: block; }
+  .calc-group { background: var(--dusk-bg2); border: 1px solid var(--dusk-border); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
+  .calc-group-title { font-size: 8px; font-family: 'Press Start 2P', monospace; color: var(--sun-gold); letter-spacing: 1px; margin-bottom: 14px; line-height: 2; }
+  .formula-display { background: var(--dusk-card2); border: 1px solid var(--dusk-border2); border-radius: 6px; padding: 10px 14px; font-family: 'Space Mono', monospace; font-size: 11px; color: var(--moon-cyan2); margin-bottom: 10px; word-break: break-all; }
+  .formula-display .f-name { color: var(--sun-gold2); font-weight: 700; display: block; margin-bottom: 4px; font-size: 10px; }
+  .calc-inputs { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .calc-input-group { display: flex; flex-direction: column; gap: 4px; }
+  .calc-input-group label { font-size: 8px; font-family: 'Press Start 2P', monospace; color: var(--text3); line-height: 1.8; }
+  .calc-input-group input { background: var(--dusk-card); border: 2px solid var(--dusk-border2); border-radius: 6px; color: var(--sun-gold2); font-family: 'Fredoka', sans-serif; font-size: 14px; font-weight: 600; padding: 6px 10px; outline: none; transition: border-color .2s; width: 100%; }
+  .calc-input-group input:focus { border-color: var(--sun-gold); }
+  .calc-input-group input.moon { color: var(--moon-cyan); }
+  .calc-input-group input.moon:focus { border-color: var(--moon-cyan); }
+  .calc-btn { background: linear-gradient(135deg, var(--moon-blue2), var(--moon-blue)); border: 2px solid var(--moon-cyan); border-radius: 6px; color: #fff; font-family: 'Press Start 2P', monospace; font-size: 8px; padding: 10px 20px; cursor: pointer; transition: all .2s; box-shadow: var(--glow-moon); line-height: 2; margin-bottom: 4px; }
+  .calc-btn:hover { background: linear-gradient(135deg, var(--moon-cyan), var(--moon-blue2)); transform: translateY(-2px); }
+  .calc-btn.sun-btn { background: linear-gradient(135deg, var(--sun-orange), var(--sun-gold)); border-color: var(--sun-gold2); box-shadow: var(--glow-sun); }
+  .calc-btn.sun-btn:hover { background: linear-gradient(135deg, var(--sun-gold2), var(--sun-orange)); }
+  .calc-result { background: var(--dusk-card2); border: 2px solid var(--sun-gold); border-radius: 8px; padding: 16px; margin-top: 12px; display: none; }
+  .calc-result.show { display: block; }
+  .calc-result-title { font-family: 'Press Start 2P', monospace; font-size: 8px; color: var(--sun-gold); margin-bottom: 10px; line-height: 2; }
+  .calc-result-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--dusk-border); font-family: 'Space Mono', monospace; font-size: 11px; }
+  .calc-result-row:last-child { border-bottom: none; }
+  .calc-result-row .r-label { color: var(--text3); }
+  .calc-result-row .r-val   { color: var(--sun-gold2); font-weight: 700; }
+  .calc-result-row .r-val.moon { color: var(--moon-cyan); }
+
+  /* AUTHOR */
+  .author-section { margin: 48px 0 32px; border: 2px solid var(--dusk-border); border-radius: 20px; background: var(--dusk-card); padding: 32px 32px 28px; position: relative; overflow: hidden; }
+  .author-section::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 0%, rgba(245,166,35,0.06) 0%, transparent 65%); pointer-events: none; }
+  .author-section::after { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, transparent, var(--sun-gold), var(--moon-cyan), transparent); }
+  .author-title-row { text-align: center; margin-bottom: 28px; }
+  .author-study-title { font-size: clamp(11px, 1.6vw, 14px); font-weight: 700; color: var(--text2); letter-spacing: 0.5px; line-height: 1.6; text-transform: uppercase; font-family: 'Fredoka', sans-serif; max-width: 700px; margin: 0 auto; border: 1px solid var(--dusk-border2); border-radius: 10px; padding: 14px 20px; background: var(--dusk-bg2); position: relative; }
+  .author-study-title::before { content: '📄 Research Paper'; display: block; font-size: 8px; letter-spacing: 2px; color: var(--sun-gold); margin-bottom: 8px; font-family: 'Press Start 2P', monospace; font-weight: 400; text-transform: uppercase; line-height: 2; }
+  .author-cards { display: flex; align-items: center; justify-content: center; gap: 24px; flex-wrap: wrap; }
+  .author-card { display: flex; flex-direction: column; align-items: center; gap: 10px; background: var(--dusk-bg2); border: 2px solid var(--dusk-border2); border-radius: 16px; padding: 24px 32px; min-width: 200px; transition: transform .25s, box-shadow .25s; }
+  .author-card:hover { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(0,0,0,.4); }
+  .author-role-badge { font-size: 8px; letter-spacing: 1px; text-transform: uppercase; font-family: 'Press Start 2P', monospace; color: #0D1B3E; background: var(--sun-gold); border-radius: 4px; padding: 4px 12px; font-weight: 700; line-height: 2; }
+  .author-role-badge.collab { background: var(--moon-cyan); }
+  .pika-wrap { display: flex; align-items: center; justify-content: center; width: 80px; height: 80px; background: var(--dusk-card2); border: 2px solid var(--dusk-border2); border-radius: 50%; padding: 6px; }
+  .pika-sprite { width: 64px; height: 64px; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .author-name  { font-size: 15px; font-weight: 700; color: var(--text); text-align: center; font-family: 'Fredoka', sans-serif; }
+  .author-label { font-size: 8px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text3); font-family: 'Press Start 2P', monospace; line-height: 2; }
+  .author-divider-v { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .author-vs { font-size: 22px; color: var(--sun-gold); animation: pulse 2s ease-in-out infinite; }
+  .paper-link-wrap { display: flex; justify-content: center; margin-top: 14px; }
+  .paper-link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; border: 1px solid var(--dusk-border2); border-radius: 999px; background: rgba(91,191,255,0.10); color: var(--moon-cyan2); text-decoration: none; font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700; transition: transform .2s, border-color .2s, background .2s; }
+  .paper-link:hover { transform: translateY(-2px); border-color: var(--moon-cyan); background: rgba(91,191,255,0.18); color: #fff; }
+
+  footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 40px; font-size: 8px; font-family: 'Press Start 2P', monospace; color: var(--text3); line-height: 2.2; border-top: 1px solid var(--dusk-border); padding-top: 16px; }
+
+  @keyframes fadeInUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:none} }
+  .chart-card, .calc-section { animation: fadeInUp .5s ease both; }
+
+  /* === readability + layout overrides === */
+  :root {
+    --sun-gold:   #F6C65B;
+    --sun-gold2:  #FFE7A1;
+    --sun-orange: #E39B23;
+    --moon-blue:  #172A52;
+    --moon-blue2: #2A4A83;
+    --moon-cyan:  #78C8FF;
+    --moon-cyan2: #C7E8FF;
+    --alola-teal: #52D8C8;
+    --alola-pink: #FF8DB5;
+    --alola-red:  #E86A6A;
+    --alola-green:#55D98A;
+    --dusk-bg:    #050B14;
+    --dusk-bg2:   #0B1629;
+    --dusk-card:  #101C31;
+    --dusk-card2: #152543;
+    --dusk-border:#223657;
+    --dusk-border2:#3F5D86;
+    --text:       #F4F7FC;
+    --text2:      #CDDAEE;
+    --text3:      #91A7C4;
+  }
+  html { scroll-behavior: smooth; }
+  body { background: radial-gradient(circle at top, #0A1322 0%, #050B14 48%, #03060C 100%); line-height: 1.5; }
+  body::before { background-image: radial-gradient(circle, rgba(120,200,255,0.045) 1px, transparent 1px); background-size: 34px 34px; }
+  body::after { height: 240px; background: linear-gradient(180deg, rgba(246,198,91,0.05) 0%, transparent 100%); }
+  .wrapper { max-width: 1320px; padding: 0 20px 56px; }
+  .header-left { min-width: 0; flex: 1 1 420px; }
+  .header-meta { max-width: 320px; text-align: left; background: rgba(11, 22, 41, 0.72); border: 1px solid var(--dusk-border); border-radius: 12px; padding: 12px 14px; backdrop-filter: blur(6px); }
+  .stats-row { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+  .stat-card, .chart-card, .calc-section, .author-section, .power-display, .calc-group, .author-card { box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28); }
+  .stat-card, .chart-card, .calc-section, .author-section { background: linear-gradient(180deg, rgba(16,28,49,0.98), rgba(11,22,41,0.98)); }
+  .btn, .calc-tab { background: #0F1D33; color: var(--text2); border-color: var(--dusk-border2); padding: 8px 12px; }
+  .btn.active, .calc-tab.active { color: var(--text); }
+  .formula-strip { background: #0B1629; border-color: var(--dusk-border2); }
+  .calc-inputs { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .chart-wrap { position: relative; width: 100%; min-height: 260px; }
+  .chart-wrap canvas { width: 100% !important; height: 100% !important; display: block; }
+  @media (max-width: 900px) { .simulator-grid { grid-template-columns: 1fr; } .header-meta { max-width: none; width: 100%; } }
+  /* AUTHOR CARD — Pink (Jasmine) */
+.author-card-pink {
+  border-color: #FF8DB5;
+  background: linear-gradient(180deg, #1C0A14, #2A0E1E);
+}
+.author-card-pink .author-role-badge {
+  background: #FF8DB5;
+  color: #1C0A14;
+}
+.author-card-pink .pika-wrap {
+  border-color: #FF8DB5;
+  background: #2A0E1E;
+}
+.author-card-pink .author-name {
+  color: #FFE0EF;
+}
+.author-card-pink .author-label {
+  color: #FF8DB5;
+}
+.author-card-pink .linkedin-btn {
+  border-color: #FF8DB5;
+  background: rgba(255, 141, 181, 0.1);
+  color: #FF8DB5;
+}
+.author-card-pink .linkedin-btn:hover {
+  background: rgba(255, 141, 181, 0.25);
+}
+.author-card-pink .linkedin-btn svg {
+  fill: #FF8DB5;
+}
+
+/* AUTHOR CARD — Blue (Ahmad) */
+.author-card-blue {
+  border-color: #78C8FF;
+  background: linear-gradient(180deg, #060E1C, #0B1A30);
+}
+.author-card-blue .author-role-badge {
+  background: #78C8FF;
+  color: #060E1C;
+}
+.author-card-blue .pika-wrap {
+  border-color: #78C8FF;
+  background: #0B1A30;
+}
+.author-card-blue .author-name {
+  color: #C7E8FF;
+}
+.author-card-blue .author-label {
+  color: #78C8FF;
+}
+.author-card-blue .linkedin-btn {
+  border-color: #78C8FF;
+  background: rgba(120, 200, 255, 0.1);
+  color: #78C8FF;
+}
+.author-card-blue .linkedin-btn:hover {
+  background: rgba(120, 200, 255, 0.25);
+}
+.author-card-blue .linkedin-btn svg {
+  fill: #78C8FF;
+}
+
+/* SHARED LINKEDIN BUTTON */
+.linkedin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 6px 14px;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 999px;
+  text-decoration: none;
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  transition: background 0.2s;
+}
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <header>
+    <div class="header-left">
+      <div class="tagline">☀ Jasmine Hatchico Salsabila · PV Dashboard</div>
+      <h1>Solar PV Temperature<br>vs Output Analysis</h1>
+    </div>
+    <div class="header-meta">
+      <span class="status-dot"></span> PV Simulation<br>
+      Dataset: 3-Day Field Experiment<br>
+      Panels:  Polycrystalline Standard vs Water-Cooled<br>
+      Rated Power: 50 Watt
+    </div>
+  </header>
+
+  <div class="stats-row">
+    <div class="stat-card sun"><div class="stat-label">Avg Standard Power</div><div class="stat-value" id="s-avgStd">—</div><div class="stat-sub">Watts (all conditions)</div></div>
+    <div class="stat-card moon"><div class="stat-label">Avg Cooled Power</div><div class="stat-value" id="s-avgCool">—</div><div class="stat-sub">Watts (all conditions)</div></div>
+    <div class="stat-card green"><div class="stat-label">Avg Power Gain</div><div class="stat-value" id="s-avgGain">—</div><div class="stat-sub">Cooled advantage (%)</div></div>
+    <div class="stat-card red"><div class="stat-label">Max Temp Spread</div><div class="stat-value" id="s-maxTemp">—</div><div class="stat-sub">°C · Std vs Cooled</div></div>
+    <div class="stat-card sun"><div class="stat-label">Sunny Readings</div><div class="stat-value" id="s-sunny">—</div><div class="stat-sub">of 15 total data points</div></div>
+  </div>
+
+  <div class="divider"><span class="divider-num">// SECTION 01</span><div class="divider-line"></div></div>
+  <div class="section-label">Data Visualization</div>
+  <div class="section-title">Solar PV Temperature vs Output Analysis</div>
+  <div class="section-desc">Real-world experimental data from a 50W Polycrystalline panel (Standard) vs a Water-Cooled panel across 3 measurement days.</div>
+
+  <div class="chart-card">
+    <div class="card-header">
+      <div><div class="card-title">CHART 01 <span>Power Output · Time Series</span></div></div>
+      <div class="btn-group">
+        <button class="btn active" onclick="setDay('all',this)" id="dayAll">All Days</button>
+        <button class="btn" onclick="setDay(1,this)" id="day1">Day 1</button>
+        <button class="btn" onclick="setDay(2,this)" id="day2">Day 2</button>
+        <button class="btn" onclick="setDay(3,this)" id="day3">Day 3</button>
+        <div class="separator"></div>
+        <button class="btn active" onclick="setWeather('all',this)" id="wAll">All</button>
+        <button class="btn sun" onclick="setWeather('Sunny',this)" id="wSunny">☀ Sunny</button>
+        <button class="btn" onclick="setWeather('Cloudy',this)" id="wCloudy">☁ Cloudy</button>
+      </div>
+    </div>
+    <div class="chart-wrap"><canvas id="chart1"></canvas></div>
+  </div>
+
+  <div class="chart-card">
+    <div class="card-header">
+      <div><div class="card-title">CHART 02 <span>Relative Power Gain vs Standard Panel Temperature</span></div></div>
+      <div class="btn-group">
+        <button class="btn active" onclick="setGainView('bar',this)">Bar Chart</button>
+        <button class="btn" onclick="setGainView('scatter',this)">Scatter Plot</button>
+      </div>
+    </div>
+    <div class="formula-strip">
+      <span class="f">RPG (%)</span>
+      <span class="eq">= ( Cooled Power − Standard Power ) ÷ Standard Power × 100</span>
+      <span style="color:var(--text3)">|</span>
+      <span class="f">Positive</span><span class="eq">→ Cooled outperforms</span>
+    </div>
+    <div class="chart-wrap"><canvas id="chart2"></canvas></div>
+  </div>
+
+  <div class="chart-card">
+    <div class="card-header">
+      <div><div class="card-title">CHART 03 <span>Time-Series Consistency · Day Overlay (11:00–15:00)</span></div></div>
+    </div>
+    <div class="chart-wrap"><canvas id="chart3"></canvas></div>
+  </div>
+
+  <div class="divider"><span class="divider-num">// SECTION 02</span><div class="divider-line"></div></div>
+  <div class="section-label">Interactive Simulation</div>
+  <div class="section-title">Solar Panel Performance Simulator</div>
+  <div class="section-desc">Adjust ambient conditions via slider or type values directly. Uses NOCT principles and Polycrystalline temperature coefficient (−0.45%/°C above 25°C).</div>
+
+  <div class="chart-card">
+    <div class="simulator-grid">
+      <div class="sim-controls">
+        <div class="slider-block">
+          <div class="slider-header">
+            <div class="slider-name">🌡 Ambient Temp</div>
+            <div class="slider-val" id="dispTemp">25 °C</div>
+          </div>
+          <div class="slider-input-row">
+            <input type="range" id="sliderTemp" min="15" max="50" value="25" oninput="syncSlider('temp',this.value)">
+            <input type="number" class="manual-input" id="manualTemp" min="15" max="50" value="25" oninput="syncManual('temp',this.value)" placeholder="°C">
+          </div>
+          <div class="range-ticks"><span>15°C</span><span>25°C</span><span>35°C</span><span>50°C</span></div>
+        </div>
+        <div class="slider-block">
+          <div class="slider-header">
+            <div class="slider-name">☀ Solar Irradiance</div>
+            <div class="slider-val moon" id="dispLux">4000 Lux</div>
+          </div>
+          <div class="slider-input-row">
+            <input type="range" id="sliderLux" class="moon-range" min="100" max="8000" value="4000" oninput="syncSlider('lux',this.value)">
+            <input type="number" class="manual-input moon" id="manualLux" min="100" max="8000" value="4000" oninput="syncManual('lux',this.value)" placeholder="Lux">
+          </div>
+          <div class="range-ticks"><span>100</span><span>2500</span><span>5000</span><span>8000</span></div>
+        </div>
+        <table class="metrics-table">
+          <tr><td class="m-label">Panel Temp (Standard)</td><td class="m-val-sun" id="m-tStd">—</td></tr>
+          <tr><td class="m-label">Panel Temp (Cooled)</td><td class="m-val-moon" id="m-tCool">—</td></tr>
+          <tr><td class="m-label">Irradiance (W/m²)</td><td style="color:var(--text2)" id="m-irr">—</td></tr>
+          <tr><td class="m-label">Efficiency η (Standard)</td><td class="m-val-sun" id="m-effStd">—</td></tr>
+          <tr><td class="m-label">Efficiency η (Cooled)</td><td class="m-val-moon" id="m-effCool">—</td></tr>
+          <tr><td class="m-label">Thermal Loss (Standard)</td><td style="color:var(--alola-red)" id="m-lossStd">—</td></tr>
+          <tr><td class="m-label">Thermal Loss (Cooled)</td><td style="color:var(--alola-green)" id="m-lossCool">—</td></tr>
+        </table>
+      </div>
+      <div class="sim-output">
+        <div class="power-display">
+          <div class="power-row">
+            <div class="power-label">Standard Panel<strong>Polycrystalline (Uncooled)</strong></div>
+            <div><span class="power-num sun" id="o-stdPow">—</span><span class="power-unit">W</span></div>
+          </div>
+          <div class="power-row">
+            <div class="power-label">Water-Cooled Panel<strong>Polycrystalline (Active Cooling)</strong></div>
+            <div><span class="power-num moon" id="o-coolPow">—</span><span class="power-unit">W</span></div>
+          </div>
+        </div>
+        <div id="gainBadge" class="gain-badge">↑ <span id="gainText">0%</span> Cooled Advantage</div>
+        <div class="eff-bar-wrap">
+          <div class="eff-label"><span>Standard Panel Efficiency</span><span id="b-effStd">0%</span></div>
+          <div class="eff-bar"><div class="eff-fill sun" id="bar-effStd" style="width:0%"></div></div>
+          <div class="eff-label"><span>Cooled Panel Efficiency</span><span id="b-effCool">0%</span></div>
+          <div class="eff-bar"><div class="eff-fill moon" id="bar-effCool" style="width:0%"></div></div>
+        </div>
+        <div style="margin-top:24px"><div class="chart-wrap"><canvas id="chart4"></canvas></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="divider"><span class="divider-num">// SECTION 03</span><div class="divider-line"></div></div>
+  <div class="section-label">Formula Calculator</div>
+  <div class="section-title">Solar PV Formula Reference &amp; Calculator</div>
+  <div class="section-desc">Enter values manually and calculate results for each formula group. All research dataset formulas included.</div>
+
+  <div class="calc-section">
+    <div class="calc-tabs">
+      <button class="calc-tab active" onclick="switchTab('sunny',this)">☀ Sunny</button>
+      <button class="calc-tab" onclick="switchTab('cloudy',this)">☁ Cloudy</button>
+      <button class="calc-tab" onclick="switchTab('stdcool',this)">❄ Std vs Cooled</button>
+      <button class="calc-tab" onclick="switchTab('enviro',this)">🌿 Environmental</button>
+      <button class="calc-tab" onclick="switchTab('system',this)">⚙ System</button>
+      <button class="calc-tab" onclick="switchTab('plant',this)">🏭 Plant Level</button>
+      <button class="calc-tab" onclick="switchTab('battery',this)">🔋 Battery</button>
+    </div>
+
+    <!-- SUNNY -->
+    <div class="calc-panel active" id="panel-sunny">
+      <div class="calc-group">
+        <div class="calc-group-title">SUNNY CONDITIONS — Fill Factor &amp; Power</div>
+        <div class="calc-inputs">
+          <div class="calc-input-group"><label>Vmp_sunny (V)</label><input type="number" id="s_vmp" value="17.5" step="0.1"></div>
+          <div class="calc-input-group"><label>Imp_sunny (A)</label><input type="number" id="s_imp" value="2.8" step="0.01"></div>
+          <div class="calc-input-group"><label>Voc_sunny (V)</label><input type="number" id="s_voc" value="21.6" step="0.1"></div>
+          <div class="calc-input-group"><label>Isc_sunny (A)</label><input type="number" id="s_isc" value="3.2" step="0.01"></div>
+          <div class="calc-input-group"><label>E_sunny (W/m²)</label><input type="number" id="s_e" value="1000" step="10"></div>
+          <div class="calc-input-group"><label>A — Panel Area (m²)</label><input type="number" id="s_a" value="0.33" step="0.01"></div>
+        </div>
+        <button class="calc-btn sun-btn" onclick="calcSunny()">⚡ CALCULATE SUNNY</button>
+        <div class="calc-result" id="result-sunny">
+          <div class="calc-result-title">☀ SUNNY RESULTS</div>
+          <div class="calc-result-row"><span class="r-label">FF_sunny</span><span class="r-val" id="r-s-ff">—</span></div>
+          <div class="calc-result-row"><span class="r-label">Pin_sunny</span><span class="r-val" id="r-s-pin">—</span></div>
+          <div class="calc-result-row"><span class="r-label">Pout_sunny</span><span class="r-val" id="r-s-pout">—</span></div>
+          <div class="calc-result-row"><span class="r-label">η_sunny</span><span class="r-val" id="r-s-eta">—</span></div>
+        </div>
+      </div>
+      <div class="calc-group">
+        <div class="calc-group-title">SUNNY CONDITIONS — Losses</div>
+        <div class="calc-inputs">
+          <div class="calc-input-group"><label>α (temp coeff)</label><input type="number" id="sl_alpha" value="0.0045" step="0.0001"></div>
+          <div class="calc-input-group"><label>Tpanel_sunny (°C)</label><input type="number" id="sl_tpanel" value="55" step="1"></div>
+          <div class="calc-input-group"><label>Tref (°C)</label><input type="number" id="sl_tref" value="25" step="1"></div>
+          <div class="calc-input-group"><label>Prated (W)</label><input type="number" id="sl_prated" value="50" step="1"></div>
+          <div class="calc-input-group"><label>I_sunny (A)</label><input type="number" id="sl_i" value="2.8" step="0.01"></div>
+          <div class="calc-input-group"><label>R — Resistance (Ω)</label><input type="number" id="sl_r" value="0.5" step="0.01"></div>
+          <div class="calc-input-group"><label>Pin_sunny (W)</label><input type="number" id="sl_pin" value="330" step="1"></div>
+          <div class="calc-input-group"><label>Pmax_sunny (W)</label><input type="number" id="sl_pmax" value="49" step="1"></div>
+        </div>
+        <button class="calc-btn sun-btn" onclick="calcSunnyLoss()">⚡ CALCULATE LOSSES</button>
+        <div class="calc-result" id="result-sunny-loss">
+          <div class="calc-result-title">☀ SUNNY LOSS RESULTS</div>
+          <div class="calc-result-row"><span class="r-label">Ploss_thermal_sunny</span><span class="r-val" id="r-sl-thermal">—</span></div>
+          <div class="calc-result-row"><span class="r-label">Ploss_resistive_sunny</span><span class="r-val" id="r-sl-resist">—</span></div>
+          <div class="calc-result-row"><span class="r-label">Ploss_optical_sunny</span><span class="r-val" id="r-sl-optical">—</span></div>
+          <div class="calc-result-row"><span class="r-label">Ploss_mismatch_sunny</span><span class="r-val" id="r-sl-mismatch">—</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CLOUDY -->
+    <div class="calc-panel" id="panel-cloudy">
+      <div class="calc-group">
+        <div class="calc-group-title">CLOUDY CONDITIONS — Fill Factor &amp; Power</div>
+        <div class="calc-inputs">
+          <div class="calc-input-group"><label>Vmp_cloudy (V)</label><input type="number" id="c_vmp" value="15.2" step="0.1"></div>
+          <div class="calc-input-group"><label>Imp_cloudy (A)</label><input type="number" id="c_imp" value="1.4" step="0.01"></div>
+          <div class="calc-input-group"><label>Voc_cloudy (V)</label><input type="number" id="c_voc" value="20.1" step="0.1"></div>
+          <div class="calc-input-group"><label>Isc_cloudy (A)</label><input type="number" id="c_isc" value="1.8" step="0.01"></div>
+          <div class="calc-input-group"><label>E_cloudy (W/m²)</label><input type="number" id="c_e" value="200" step="10"></div>
+          <div class="calc-input-group"><label>A — Panel Area (m²)</label><input type="number" id="c_a" value="0.33" step="0.01"></div>
+        </div>
+        <button class="calc-btn" onclick="calcCloudy()">⚡ CALCULATE CLOUDY</button>
+        <div class="calc-result" id="result-cloudy">
+          <div class="calc-result-title">☁ CLOUDY RESULTS</div>
+          <div class="calc-result-row"><span class="r-label">FF_cloudy</span><span class="r-val moon" id="r-c-ff">—</span></div>
+          <div class="calc-result-row"><span class="r-label">Pin_cloudy</span><span class="r-val moon" id="r-c-pin">—</span></div>
+          <div class="calc-result-row"><span class="r-label">Pout_cloudy</span><span class="r-val moon" id="r-c-pout">—</span></div>
+          <div class="calc-result-row"><span class="r-label">η_cloudy</span><span class="r-val moon" id="r-c-eta">—</span></div>
+        </div>
+      </div>
+      <div class="calc-group">
+        <div class="calc-group-title">CLOUDY CONDITIONS — Losses</div>
+        <div class="calc-inputs">
+          <div class="calc-input-group"><label>α (temp coeff)</label><input type="number" id="cl_alpha" value="0.0045" step="0.0001"></div>
+          <div class="calc-input-group"><label>Tpanel_cloudy (°C)</label><input type="number" id="cl_tpanel" value="38" step="1"></div>
+          <div class="calc-input-group"><label>Tref (°C)</label><input type="number" id="cl_tref" value="25" step="1"></div>
+          <div class="calc-input-group"><label>Prated (W)</label><input type="number" id="cl_prated" value="50" step="1"></div>
+          <div class="calc-input-group"><label>I_cloudy (A)</label><input type="number" id="cl_i" value="1.4" step="0.01"></div>
+          <div class="calc-input-group"><label>R — Resistance (Ω)</label><input type="number" id="cl_r" value="0.5" step="0.01"></div>
+          <div class="calc-input-group"><label>Pin_cloudy (W)</label><input type="number" id="cl_pin" value="66" step="1"></div>
+          <div class="calc-input-group"><label>Pmax_cloudy (W)</label><input type="number" id="cl_pmax" value="21" step="1"></div>
+          <div class="calc-input-group"><label>Pout_sunny (W)</label><input type="number" id="cl_psunny" value="49" step="1"></div>
+          <div class="calc-input-group"><label>Pout_cloudy (W)</label><input type="number" id="cl_pcloudy" value="21" step="1"></div>
+          <div class="calc-input-group"><label>t — Years</label><input type="number" id="cl_t" value="10" step="1"></div>
+        </div>
+        <button class="calc-btn" onclick="calcCloudyLoss()">⚡ CALCULATE LOSSES</button>
+        <div class="calc-result" id="result-cloudy-loss">
+          <div class="calc-result-title">☁ CLOUDY LOSS RESULTS</div>
+          <div class="calc-result-row"><span class="r-label">Ploss_thermal</span><span class="r-val moon" id="r-cl-thermal">—</span></div>
+          <div class="calc-result-row"><span class="r-label">Ploss_weather</span><span class="r-val moon" id="r-cl-weather">—</span></div>
+          <div class="calc-result-row"><span class="r-label">Ploss_degradation</span><span class="r-val moon" id="r-cl-degrade">—</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STD vs COOLED -->
+    <div class="calc-panel" id="panel-stdcool">
+      <div class="calc-group">
+        <div class="calc-group-title">STANDARD VS. COOLED CONDITIONS</div>
+        <div class="calc-inputs">
+          <div class="calc-input-group"><label>Pmax_Standard (W)</label><input type="number" id="sc_pmaxstd" value="49" step="0.1"></div>
+          <div class="calc-input-group"><label>Pmax_Cooled (W)</label><input type="number" id="sc_pmaxcool" value="53.6" step="0.1"></div>
+          <div class="calc-input-group"><label>Temp_Standard (°C)</label><input type="number" id="sc_tstd" value="55" step="1"></div>
+          <div class="calc-input-group"><label>Temp_Cooled (°C)</label><input type="number" id="sc_tcool" value="40" step="1"></div>
+        </div>
+        <button class="calc-btn sun-btn" onclick="calcStdCool()">⚡ CALCULATE COMPARISON</button>
+        <div class="calc-result" id="result-stdcool">
+          <div class="calc-result-title">❄ STD VS COOLED RESULTS</div>
+          <div class="calc-result-row"><span class="r-label">ΔP (Power Improvement)</span><span class="r-val" id="r-sc-dp">—</span></div>
+          <div class="calc-result-row"><span class="r-label">η_gain (Cooling Gain %)</span><span class="r-val" id="r-sc-gain">—</span></div>
+          <div class="calc-result-row"><span class="r-label">ΔT_cooling</span><span class="r-val moon" id="r-sc-dt">—</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ENVIRONMENTAL -->
+    <div class="calc-panel" id="panel-enviro">
+      <div class="calc-group">
+        <div class="calc-group-title">ENVIRONMENTAL &amp; SENSOR CONVERSIONS</div>
+        <div class="calc-inputs">
+          <div class="calc-input-group"><label>Lux (lux)</label><input type="number" id="en_lux" value="5000" step="100"></div>
+          <div class="calc-input-group"><label>P_rated (W)</label><input type="number" id="en_prated" value="50" step="1"></div>
+          <div class="calc-input-group"><label>γ (e.g. -0.0045)</label><input type="number" id="en_gamma" value="-0.0045" step="0.0001"></div>
+          <div class="calc-input-group"><label>T_panel (°C)</label><input type="number" id="en_tpanel" value="55" step="1"></div>
+          <div class="calc-input-group"><label>T_STC (°C)</label><input type="number" id="en_tstc" value="25" step="1"></div>
+        </div>
+        <button class="calc-btn" onclick="calcEnviro()">⚡ CALCULATE</button>
+        <div class="calc-result" id="result-enviro">
+          <div class="calc-result-title">🌿 ENVIRONMENTAL RESULTS</div>
+          <div class="calc-result-row"><span class="r-label">E_est (Irradiance W/m²)</span><span class="r-val moon" id="r-en-eest">—</span></div>
+          <div class="calc-result-row"><span class="r-label">P_actual (Temp-adj Power)</span><span class="r-val moon" id="r-en-pactual">—</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SYSTEM -->
+    <div class="calc-panel" id="panel-system">
+      <div class="calc-group">
+        <div class="calc-group-title">SYSTEM &amp; INVERTER LEVEL</div>
+        <div class="calc-inputs">
+          <div class="calc-input-group"><label>P_AC_out (W)</label><input type="number" id="sy_pac" value="45" step="0.1"></div>
+          <div class="calc-input-group"><label>P_DC_in (W)</label><input type="number" id="sy_pdc" value="49" step="0.1"></div>
+          <div class="calc-input-group"><label>I_cable (A)</label><input type="number" id="sy_i" value="2.8" step="0.01"></div>
+          <div class="calc-input-group"><label>ρ Resistivity (Ω·m)</label><input type="number" id="sy_rho" value="0.0000172" step="0.000001"></div>
+          <div class="calc-input-group"><label>L_length (m)</label><input type="number" id="sy_len" value="10" step="1"></div>
+          <div class="calc-input-group"><label>A_cable (mm²)</label><input type="number" id="sy_a" value="4" step="0.1"></div>
+        </div>
+        <button class="calc-btn" onclick="calcSystem()">⚡ CALCULATE SYSTEM</button>
+        <div class="calc-result" id="result-system">
+          <div class="calc-result-title">⚙ SYSTEM RESULTS</div>
+          <div class="calc-result-row"><span class="r-label">η_inv</span><span class="r-val" id="r-sy-etainv">—</span></div>
+          <div class="calc-result-row"><span class="r-label">L_cable</span><span class="r-val" id="r-sy-lcable">—</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PLANT -->
+    <div class="calc-panel" id="panel-plant">
+      <div class="calc-group">
+        <div class="calc-group-title">SOLAR POWER PLANT LEVEL</div>
+        <div class="calc-inputs">
+          <div class="calc-input-group"><label>Actual Energy (kWh)</label><input type="number" id="pl_actual" value="1800" step="10"></div>
+          <div class="calc-input-group"><label>Theoretical Yield (kWh)</label><input type="number" id="pl_theory" value="2200" step="10"></div>
+          <div class="calc-input-group"><label>Total DC Energy (kWh)</label><input type="number" id="pl_dcenergy" value="1950" step="10"></div>
+          <div class="calc-input-group"><label>Installed Capacity (kWp)</label><input type="number" id="pl_cap" value="1" step="0.1"></div>
+          <div class="calc-input-group"><label>Lifecycle Cost ($)</label><input type="number" id="pl_cost" value="5000" step="100"></div>
+          <div class="calc-input-group"><label>Lifetime Energy (kWh)</label><input type="number" id="pl_lifeen" value="45000" step="1000"></div>
+        </div>
+        <button class="calc-btn sun-btn" onclick="calcPlant()">⚡ CALCULATE PLANT</button>
+        <div class="calc-result" id="result-plant">
+          <div class="calc-result-title">🏭 PLANT RESULTS</div>
+          <div class="calc-result-row"><span class="r-label">Performance Ratio (PR)</span><span class="r-val" id="r-pl-pr">—</span></div>
+          <div class="calc-result-row"><span class="r-label">Array Yield (Y_a)</span><span class="r-val" id="r-pl-ya">—</span></div>
+          <div class="calc-result-row"><span class="r-label">LCOE ($/kWh)</span><span class="r-val" id="r-pl-lcoe">—</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BATTERY -->
+    <div class="calc-panel" id="panel-battery">
+      <div class="calc-group">
+        <div class="calc-group-title">BATTERY STORAGE</div>
+        <div class="calc-inputs">
+          <div class="calc-input-group"><label>Daily Load (kWh)</label><input type="number" id="bt_load" value="2.5" step="0.1"></div>
+          <div class="calc-input-group"><label>Days of Autonomy</label><input type="number" id="bt_days" value="2" step="1"></div>
+          <div class="calc-input-group"><label>DOD (0–1)</label><input type="number" id="bt_dod" value="0.8" step="0.01"></div>
+          <div class="calc-input-group"><label>η_battery (0–1)</label><input type="number" id="bt_eta" value="0.9" step="0.01"></div>
+          <div class="calc-input-group"><label>Isc_array (A)</label><input type="number" id="bt_isc" value="3.2" step="0.01"></div>
+        </div>
+        <button class="calc-btn" onclick="calcBattery()">⚡ CALCULATE BATTERY</button>
+        <div class="calc-result" id="result-battery">
+          <div class="calc-result-title">🔋 BATTERY RESULTS</div>
+          <div class="calc-result-row"><span class="r-label">E_bat (Required Capacity)</span><span class="r-val moon" id="r-bt-ebat">—</span></div>
+          <div class="calc-result-row"><span class="r-label">I_cc (Charge Controller)</span><span class="r-val moon" id="r-bt-icc">—</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AUTHOR -->
+    <div class="author-section">
+      <div class="author-title-row">
+        <div class="author-study-title">
+          ANALISIS WATER COOLING SYSTEM UNTUK MENURUNKAN TEMPERATURE LOSSES PADA PANEL SURYA POLYCRYSTALLINE 50WP
+        </div>
+        <div class="paper-link-wrap">
+          <a class="paper-link" href="https://repository.unsri.ac.id/166829/" target="_blank" rel="noopener noreferrer">Open Paper Source ↗</a>
+        </div>
+      </div>
+
+      <div class="author-cards">
+
+        <!-- JASMINE — Female Pikachu, Pink -->
+        <div class="author-card author-card-pink">
+          <div class="author-role-badge">Researcher</div>
+          <div class="pika-wrap">
+            <svg class="pika-sprite" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+            <!-- Gill stalks left (3 feathery branches) -->
+            <rect x="1" y="0" width="1" height="1" fill="#FF6E9C"/>
+            <rect x="2" y="1" width="1" height="1" fill="#FF6E9C"/>
+            <rect x="1" y="2" width="1" height="1" fill="#FF6E9C"/>
+            <rect x="2" y="3" width="1" height="1" fill="#FF6E9C"/>
+            <rect x="1" y="4" width="1" height="1" fill="#FF6E9C"/>
+            <rect x="2" y="5" width="1" height="1" fill="#FF6E9C"/>
+            <rect x="3" y="1" width="1" height="2" fill="#C45C7A"/>
+            <rect x="3" y="4" width="1" height="2" fill="#C45C7A"/>
+            <!-- Gill stalks right -->
+            <rect x="22" y="0" width="1" height="1" fill="#FF6E9C"/>
+            <rect x="21" y="1" width="1" height="1" fill="#FF6E9C"/>
+            <rect x="22" y="2" width="1" height="1" fill="#FF6E9C"/>
+            <rect x="21" y="3" width="1" height="1" fill="#FF6E9C"/>
+            <rect x="22" y="4" width="1" height="1" fill="#FF6E9C"/>
+            <rect x="21" y="5" width="1" height="1" fill="#FF6E9C"/>
+            <rect x="20" y="1" width="1" height="2" fill="#C45C7A"/>
+            <rect x="20" y="4" width="1" height="2" fill="#C45C7A"/>
+            <!-- Head -->
+            <rect x="4" y="2" width="16" height="8" fill="#F0A8A8"/>
+            <!-- Minecraft-style dark spots on head -->
+            <rect x="6"  y="3" width="2" height="2" fill="#C45C7A"/>
+            <rect x="16" y="3" width="2" height="2" fill="#C45C7A"/>
+            <rect x="10" y="2" width="4" height="1" fill="#C45C7A"/>
+            <!-- Eyes (large Minecraft style) -->
+            <rect x="5"  y="5" width="3" height="3" fill="#1A1A1A"/>
+            <rect x="16" y="5" width="3" height="3" fill="#1A1A1A"/>
+            <rect x="5"  y="5" width="1" height="1" fill="#ffffff"/>
+            <rect x="16" y="5" width="1" height="1" fill="#ffffff"/>
+            <!-- Smile -->
+            <rect x="8"  y="9" width="8" height="1" fill="#C45C7A"/>
+            <rect x="7"  y="8" width="1" height="1" fill="#C45C7A"/>
+            <rect x="16" y="8" width="1" height="1" fill="#C45C7A"/>
+            <!-- Body -->
+            <rect x="5"  y="10" width="14" height="7" fill="#F0A8A8"/>
+            <!-- Belly (lighter) -->
+            <rect x="7"  y="11" width="10" height="5" fill="#FAD4D4"/>
+            <!-- Dorsal spots -->
+            <rect x="9"  y="10" width="2" height="1" fill="#C45C7A"/>
+            <rect x="13" y="10" width="2" height="1" fill="#C45C7A"/>
+            <!-- Front legs -->
+            <rect x="3"  y="12" width="3" height="2" fill="#F0A8A8"/>
+            <rect x="2"  y="13" width="2" height="2" fill="#F0A8A8"/>
+            <rect x="18" y="12" width="3" height="2" fill="#F0A8A8"/>
+            <rect x="20" y="13" width="2" height="2" fill="#F0A8A8"/>
+            <!-- Back legs -->
+            <rect x="4"  y="16" width="3" height="2" fill="#F0A8A8"/>
+            <rect x="3"  y="17" width="2" height="2" fill="#F0A8A8"/>
+            <rect x="17" y="16" width="3" height="2" fill="#F0A8A8"/>
+            <rect x="19" y="17" width="2" height="2" fill="#F0A8A8"/>
+            <!-- Tail -->
+            <rect x="8"  y="17" width="8" height="2" fill="#F0A8A8"/>
+            <rect x="9"  y="19" width="6" height="2" fill="#C45C7A"/>
+            <rect x="10" y="21" width="4" height="1" fill="#FF6E9C"/>
+            <!-- Bow (female accessory) -->
+            <rect x="10" y="1" width="4" height="1" fill="#FF6E9C"/>
+            <rect x="9"  y="2" width="1" height="1" fill="#FF6E9C"/>
+            <rect x="14" y="2" width="1" height="1" fill="#FF6E9C"/>
+            <rect x="11" y="2" width="2" height="1" fill="#FAD4D4"/>
+          </svg>
+          </div>
+          <div class="author-name">Jasmine Hatchico Salsabila</div>
+          <div class="author-label">Researcher &amp; Author</div>
+          <a class="linkedin-btn" href="https://www.linkedin.com/in/jhatchico16/" target="_blank" rel="noopener noreferrer">
+            <svg width="12" height="12" viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+            LinkedIn ↗
+          </a>
+        </div>
+
+       
+
+        <!-- AHMAD — Male Pikachu, Deep Blue -->
+        <div class="author-card author-card-blue">
+          <div class="author-role-badge collab">Lead Programmer</div>
+          <div class="pika-wrap">
+            <svg class="pika-sprite" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+              <!-- Gill stalks left -->
+              <rect x="1" y="0" width="1" height="1" fill="#78A8E0"/>
+              <rect x="2" y="1" width="1" height="1" fill="#78A8E0"/>
+              <rect x="1" y="2" width="1" height="1" fill="#78A8E0"/>
+              <rect x="2" y="3" width="1" height="1" fill="#78A8E0"/>
+              <rect x="1" y="4" width="1" height="1" fill="#78A8E0"/>
+              <rect x="2" y="5" width="1" height="1" fill="#78A8E0"/>
+              <rect x="3" y="1" width="1" height="2" fill="#2B4F82"/>
+              <rect x="3" y="4" width="1" height="2" fill="#2B4F82"/>
+              <!-- Gill stalks right -->
+              <rect x="22" y="0" width="1" height="1" fill="#78A8E0"/>
+              <rect x="21" y="1" width="1" height="1" fill="#78A8E0"/>
+              <rect x="22" y="2" width="1" height="1" fill="#78A8E0"/>
+              <rect x="21" y="3" width="1" height="1" fill="#78A8E0"/>
+              <rect x="22" y="4" width="1" height="1" fill="#78A8E0"/>
+              <rect x="21" y="5" width="1" height="1" fill="#78A8E0"/>
+              <rect x="20" y="1" width="1" height="2" fill="#2B4F82"/>
+              <rect x="20" y="4" width="1" height="2" fill="#2B4F82"/>
+              <!-- Head -->
+              <rect x="4" y="2" width="16" height="8" fill="#5A8CC2"/>
+              <!-- Dark spots -->
+              <rect x="6"  y="3" width="2" height="2" fill="#2B4F82"/>
+              <rect x="16" y="3" width="2" height="2" fill="#2B4F82"/>
+              <rect x="10" y="2" width="4" height="1" fill="#2B4F82"/>
+              <!-- Eyes -->
+              <rect x="5"  y="5" width="3" height="3" fill="#1A1A1A"/>
+              <rect x="16" y="5" width="3" height="3" fill="#1A1A1A"/>
+              <rect x="5"  y="5" width="1" height="1" fill="#ffffff"/>
+              <rect x="16" y="5" width="1" height="1" fill="#ffffff"/>
+              <!-- Straight mouth (serious) -->
+              <rect x="8"  y="9" width="8" height="1" fill="#2B4F82"/>
+              <!-- Body -->
+              <rect x="5"  y="10" width="14" height="7" fill="#5A8CC2"/>
+              <!-- Belly -->
+              <rect x="7"  y="11" width="10" height="5" fill="#A8C8F0"/>
+              <!-- Dorsal spots -->
+              <rect x="9"  y="10" width="2" height="1" fill="#2B4F82"/>
+              <rect x="13" y="10" width="2" height="1" fill="#2B4F82"/>
+              <!-- Front legs -->
+              <rect x="3"  y="12" width="3" height="2" fill="#5A8CC2"/>
+              <rect x="2"  y="13" width="2" height="2" fill="#5A8CC2"/>
+              <rect x="18" y="12" width="3" height="2" fill="#5A8CC2"/>
+              <rect x="20" y="13" width="2" height="2" fill="#5A8CC2"/>
+              <!-- Back legs -->
+              <rect x="4"  y="16" width="3" height="2" fill="#5A8CC2"/>
+              <rect x="3"  y="17" width="2" height="2" fill="#5A8CC2"/>
+              <rect x="17" y="16" width="3" height="2" fill="#5A8CC2"/>
+              <rect x="19" y="17" width="2" height="2" fill="#5A8CC2"/>
+              <!-- Tail -->
+              <rect x="8"  y="17" width="8" height="2" fill="#5A8CC2"/>
+              <rect x="9"  y="19" width="6" height="2" fill="#2B4F82"/>
+              <rect x="10" y="21" width="4" height="1" fill="#78A8E0"/>
+              <!-- Dorsal fin (male detail) -->
+              <rect x="9"  y="9"  width="6" height="1" fill="#78A8E0"/>
+              <rect x="10" y="8"  width="4" height="1" fill="#5A8CC2"/>
+            </svg>
+          </div>
+          <div class="author-name">Ahmad Bara Wirayudha</div>
+          <div class="author-label">UI/UX Developer</div>
+          <a class="linkedin-btn" href="https://www.linkedin.com/in/wirayudha1511/" target="_blank" rel="noopener noreferrer">
+            <svg width="12" height="12" viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+            LinkedIn ↗
+          </a>
+        </div>
+
+      </div>
+    </div>
+
+<script>
+// --- DATASET ---
+const raw = [
+  {day:1,time:11,tStd:41,tCool:35,pStd:19.68,pCool:19.16,weather:"Sunny",lux:4341},
+  {day:1,time:12,tStd:36,tCool:36,pStd:14.74,pCool:93.57,weather:"Sunny",lux:2423},
+  {day:1,time:13,tStd:45,tCool:40,pStd:16.39,pCool:23.25,weather:"Sunny",lux:5493},
+  {day:1,time:14,tStd:49,tCool:37,pStd:51.33,pCool:31.31,weather:"Sunny",lux:7430},
+  {day:1,time:15,tStd:45,tCool:34,pStd:1.28, pCool:25.61,weather:"Sunny",lux:6445},
+  {day:2,time:11,tStd:50,tCool:40,pStd:9.81, pCool:23.65,weather:"Sunny",lux:1475},
+  {day:2,time:12,tStd:51,tCool:41,pStd:10.07,pCool:56.49,weather:"Sunny",lux:1011},
+  {day:2,time:13,tStd:40,tCool:36,pStd:51.14,pCool:23.96,weather:"Cloudy",lux:1358},
+  {day:2,time:14,tStd:41,tCool:35,pStd:25.79,pCool:73.19,weather:"Cloudy",lux:2172},
+  {day:2,time:15,tStd:32,tCool:29,pStd:3.75, pCool:16.91,weather:"Cloudy",lux:1055},
+  {day:3,time:11,tStd:41,tCool:36,pStd:57.95,pCool:81.26,weather:"Cloudy",lux:1820},
+  {day:3,time:12,tStd:45,tCool:36,pStd:19.51,pCool:16.11,weather:"Sunny",lux:1019},
+  {day:3,time:13,tStd:44,tCool:40,pStd:24.79,pCool:15.72,weather:"Sunny",lux:176},
+  {day:3,time:14,tStd:49,tCool:39,pStd:39.29,pCool:36.71,weather:"Sunny",lux:2771},
+  {day:3,time:15,tStd:49,tCool:39,pStd:41.44,pCool:35.13,weather:"Sunny",lux:1713},
+];
+
+const pStdArr = raw.map(d=>d.pStd);
+const pCoolArr = raw.map(d=>d.pCool);
+const avgStdVal = pStdArr.reduce((a,b)=>a+b,0) / pStdArr.length;
+const avgCoolVal = pCoolArr.reduce((a,b)=>a+b,0) / pCoolArr.length;
+const avgGain = ((avgCoolVal - avgStdVal) / avgStdVal) * 100;
+
+document.getElementById('s-avgStd').textContent  = avgStdVal.toFixed(1) + 'W';
+document.getElementById('s-avgCool').textContent = avgCoolVal.toFixed(1) + 'W';
+document.getElementById('s-avgGain').textContent = avgGain.toFixed(1) + '%';
+document.getElementById('s-maxTemp').textContent = Math.max(...raw.map(d=>d.tStd-d.tCool))+'°C';
+document.getElementById('s-sunny').textContent   = raw.filter(d=>d.weather==='Sunny').length;
+
+// --- CHART.JS CONFIGURATION ---
+Chart.defaults.color = '#7AAAD4';
+Chart.defaults.borderColor = 'rgba(43,91,168,0.2)';
+Chart.defaults.font.family = "'Space Mono', monospace";
+const tooltipSettings = { backgroundColor:'#172E6C', borderColor:'#5BBFFF', borderWidth:1, titleColor:'#FFF8E7', bodyColor:'#C8DEFF', padding:12, cornerRadius:8 };
+
+let activeDay='all', activeWeather='all', gainView='bar';
+let chart1Inst, chart2Inst, chart3Inst, chart4Inst;
+
+function getFiltered() { 
+  return raw.filter(d=>(activeDay==='all'||d.day===activeDay)&&(activeWeather==='all'||d.weather===activeWeather)); 
+}
+
+// Chart 1: Time Series
+function initChart1() {
+  const data = getFiltered();
+  const labels = data.map(d => `D${d.day}·${d.time}:00`);
+  const ctx = document.getElementById('chart1').getContext('2d');
+  chart1Inst = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { 
+          label: 'Standard Power (W)', data: data.map(d=>d.pStd), 
+          borderColor: '#F5A623', backgroundColor: 'rgba(245,166,35,0.1)', 
+          pointBackgroundColor: '#FFF8E7', pointBorderColor: '#F5A623', pointBorderWidth: 2, pointRadius: 4,
+          fill: true, tension: 0.3, yAxisID: 'y' 
+        },
+        { 
+          label: 'Cooled Power (W)', data: data.map(d=>d.pCool), 
+          borderColor: '#5BBFFF', backgroundColor: 'rgba(91,191,255,0.1)', 
+          pointBackgroundColor: '#FFF8E7', pointBorderColor: '#5BBFFF', pointBorderWidth: 2, pointRadius: 4,
+          fill: true, tension: 0.3, yAxisID: 'y' 
+        },
+        { 
+          label: 'Std Temp (°C)', data: data.map(d=>d.tStd), 
+          borderColor: 'rgba(245,166,35,0.5)', borderDash: [5,5], 
+          pointBackgroundColor: 'rgba(245,166,35,0.5)', pointRadius: 3,
+          tension: 0.3, yAxisID: 'y1' 
+        },
+        { 
+          label: 'Cool Temp (°C)', data: data.map(d=>d.tCool), 
+          borderColor: 'rgba(91,191,255,0.5)', borderDash: [5,5], 
+          pointBackgroundColor: 'rgba(91,191,255,0.5)', pointRadius: 3,
+          tension: 0.3, yAxisID: 'y1' 
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { tooltip: tooltipSettings, legend: { display: false } },
+      scales: {
+        y: { type: 'linear', position: 'left', title: { display: true, text: 'Power (W)', color: '#F5A623' } },
+        y1: { type: 'linear', position: 'right', title: { display: true, text: 'Temperature (°C)', color: '#5BBFFF' }, grid: { drawOnChartArea: false } }
+      }
+    }
+  });
+}
+
+function setDay(d,btn){activeDay=d; document.querySelectorAll('#day1,#day2,#day3,#dayAll').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); chart1Inst.destroy(); initChart1();}
+function setWeather(w,btn){activeWeather=w; document.querySelectorAll('#wAll,#wSunny,#wCloudy').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); chart1Inst.destroy(); initChart1();}
+
+// Chart 2: Gain vs Temp
+function initChart2() {
+  const sorted = [...raw].sort((a, b) => a.tStd - b.tStd);
+  const gainData = sorted.map(d => +(((d.pCool - d.pStd) / d.pStd) * 100).toFixed(1));
+  const labels = sorted.map(d => `${d.tStd}°C`);
+  const ctx = document.getElementById('chart2').getContext('2d');
+  
+  if(chart2Inst) chart2Inst.destroy();
+  chart2Inst = new Chart(ctx, {
+    type: gainView === 'bar' ? 'bar' : 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Relative Power Gain (%)',
+        data: gainData,
+        backgroundColor: gainData.map(v => v >= 0 ? '#5BBFFF' : '#FF6B6B'),
+        borderColor: gainData.map(v => v >= 0 ? '#5BBFFF' : '#FF6B6B'),
+        borderWidth: gainView === 'scatter' ? 0 : 2, /* Fix for Scatter Plot drawing curves */
+        showLine: gainView !== 'scatter', 
+        pointBackgroundColor: '#FFF8E7', /* Custom point colors */
+        pointBorderColor: gainData.map(v => v >= 0 ? '#5BBFFF' : '#FF6B6B'),
+        pointBorderWidth: 2,
+        pointRadius: gainView === 'scatter' ? 5 : 3
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: tooltipSettings },
+      scales: { y: { title: { display: true, text: 'Gain (%)' } } }
+    }
+  });
+}
+function setGainView(v, btn) { gainView = v; btn.parentElement.querySelectorAll('.btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); initChart2(); }
+
+// Chart 3: Day Overlay
+function initChart3() {
+  const ctx = document.getElementById('chart3').getContext('2d');
+  const times = [11, 12, 13, 14, 15];
+  const d1 = raw.filter(d=>d.day===1);
+  const d2 = raw.filter(d=>d.day===2);
+  const d3 = raw.filter(d=>d.day===3);
+  
+  chart3Inst = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: times.map(t => `${t}:00`),
+      datasets: [
+        { label: 'Day 1 Standard', data: d1.map(d=>d.pStd), borderColor: '#F5A623', pointBackgroundColor: '#FFF8E7', pointBorderColor: '#F5A623', tension: 0.3 },
+        { label: 'Day 1 Cooled', data: d1.map(d=>d.pCool), borderColor: '#FFD04E', borderDash: [5,5], pointBackgroundColor: '#FFF8E7', pointBorderColor: '#FFD04E', tension: 0.3 },
+        { label: 'Day 2 Standard', data: d2.map(d=>d.pStd), borderColor: '#E02020', pointBackgroundColor: '#FFF8E7', pointBorderColor: '#E02020', tension: 0.3 },
+        { label: 'Day 2 Cooled', data: d2.map(d=>d.pCool), borderColor: '#FF6B6B', borderDash: [5,5], pointBackgroundColor: '#FFF8E7', pointBorderColor: '#FF6B6B', tension: 0.3 },
+        { label: 'Day 3 Standard', data: d3.map(d=>d.pStd), borderColor: '#2B5BA8', pointBackgroundColor: '#FFF8E7', pointBorderColor: '#2B5BA8', tension: 0.3 },
+        { label: 'Day 3 Cooled', data: d3.map(d=>d.pCool), borderColor: '#5BBFFF', borderDash: [5,5], pointBackgroundColor: '#FFF8E7', pointBorderColor: '#5BBFFF', tension: 0.3 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: tooltipSettings } }
+  });
+}
+
+// Chart 4: Simulator Chart Initialization (Create once, update dynamically)
+function initChart4() {
+  const ctx = document.getElementById('chart4').getContext('2d');
+  chart4Inst = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['Standard', 'Water-Cooled'],
+      datasets: [{ label: 'Predicted Power (W)', data: [0, 0], backgroundColor: ['#F5A623', '#5BBFFF'], borderRadius: 6 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: tooltipSettings },
+      scales: { y: { beginAtZero: true, max: 60 } }
+    }
+  });
+}
+
+function updateChart4(stdPow, coolPow) {
+  if (chart4Inst) {
+    chart4Inst.data.datasets[0].data = [stdPow, coolPow];
+    chart4Inst.update();
+  }
+}
+
+// Initialize on Load
+window.onload = () => {
+  initChart1();
+  initChart2();
+  initChart3();
+  initChart4();
+  syncSimulator();
+};
+
+// --- SIMULATOR LOGIC ---
+function syncSlider(type, val) { document.getElementById('manual' + (type==='temp'?'Temp':'Lux')).value = val; syncSimulator(); }
+function syncManual(type, val) { document.getElementById('slider' + (type==='temp'?'Temp':'Lux')).value = val; syncSimulator(); }
+
+function syncSimulator() {
+  const ambT = +document.getElementById('sliderTemp').value;
+  const lux = +document.getElementById('sliderLux').value;
+  
+  document.getElementById('dispTemp').innerText = ambT + ' °C';
+  document.getElementById('dispLux').innerText = lux + ' Lux';
+
+  const irr = lux * 0.0079;
+  const NOCT = 45;
+  const prated = 50;
+  const alpha = -0.0045; // Power temp coefficient
+
+  // Temp Modeling
+  const tStd = ambT + (irr / 800) * (NOCT - 20);
+  const tCool = tStd - (tStd * 0.20); // Simulate cooling drop
+
+  // Power modeling
+  let pStd = prated * (1 + alpha * (tStd - 25)) * (irr / 1000);
+  let pCool = prated * (1 + alpha * (tCool - 25)) * (irr / 1000);
+  
+  if (pStd < 0) pStd = 0;
+  if (pCool < 0) pCool = 0;
+
+  // Thermal Losses computation
+  const lossStd = tStd > 25 ? prated * Math.abs(alpha) * (tStd - 25) : 0;
+  const lossCool = tCool > 25 ? prated * Math.abs(alpha) * (tCool - 25) : 0;
+
+  document.getElementById('m-irr').innerText = irr.toFixed(1);
+  document.getElementById('m-tStd').innerText = tStd.toFixed(1) + ' °C';
+  document.getElementById('m-tCool').innerText = tCool.toFixed(1) + ' °C';
+  document.getElementById('m-lossStd').innerText = lossStd.toFixed(1) + ' W';
+  document.getElementById('m-lossCool').innerText = lossCool.toFixed(1) + ' W';
+  
+  document.getElementById('o-stdPow').innerText = pStd.toFixed(1);
+  document.getElementById('o-coolPow').innerText = pCool.toFixed(1);
+
+  // Gain & Efficiency
+  const gain = pStd > 0 ? ((pCool - pStd) / pStd) * 100 : 0;
+  const gBadge = document.getElementById('gainBadge');
+  gBadge.className = 'gain-badge' + (gain < 0 ? ' neg' : '');
+  document.getElementById('gainText').innerText = gain.toFixed(1) + '%';
+
+  const effStd = pStd > 0 ? Math.min(100, (pStd / (irr * 0.33)) * 100) : 0;
+  const effCool = pCool > 0 ? Math.min(100, (pCool / (irr * 0.33)) * 100) : 0;
+  
+  document.getElementById('b-effStd').innerText = effStd.toFixed(1) + '%';
+  document.getElementById('m-effStd').innerText = effStd.toFixed(1) + '%';
+  document.getElementById('m-effCool').innerText = effCool.toFixed(1) + '%';
+  document.getElementById('b-effCool').innerText = effCool.toFixed(1) + '%';
+  document.getElementById('bar-effStd').style.width = effStd + '%';
+  document.getElementById('bar-effCool').style.width = effCool + '%';
+
+  // Update canvas purely by manipulating array values to prevent UI tearing
+  updateChart4(pStd, pCool);
+}
+
+// --- CALCULATORS LOGIC ---
+function switchTab(id, btn) {
+  document.querySelectorAll('.calc-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.calc-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+}
+
+function calcSunny() {
+  const vmp = +document.getElementById('s_vmp').value;
+  const imp = +document.getElementById('s_imp').value;
+  const voc = +document.getElementById('s_voc').value;
+  const isc = +document.getElementById('s_isc').value;
+  const e = +document.getElementById('s_e').value;
+  const a = +document.getElementById('s_a').value;
+
+  const ff = (vmp * imp) / (voc * isc);
+  const pin = e * a;
+  const pout = voc * isc * ff;
+  const eta = (pout / pin) * 100;
+
+  document.getElementById('r-s-ff').innerText = ff.toFixed(4);
+  document.getElementById('r-s-pin').innerText = pin.toFixed(2) + ' W';
+  document.getElementById('r-s-pout').innerText = pout.toFixed(2) + ' W';
+  document.getElementById('r-s-eta').innerText = eta.toFixed(2) + ' %';
+  document.getElementById('result-sunny').classList.add('show');
+}
+
+function calcSunnyLoss() {
+  const alpha = +document.getElementById('sl_alpha').value;
+  const tp = +document.getElementById('sl_tpanel').value;
+  const tref = +document.getElementById('sl_tref').value;
+  const prated = +document.getElementById('sl_prated').value;
+  const i = +document.getElementById('sl_i').value;
+  const r = +document.getElementById('sl_r').value;
+  const pin = +document.getElementById('sl_pin').value;
+  const pmax = +document.getElementById('sl_pmax').value;
+  
+  // Implemented missing calculations to map matching HTML table rows
+  const pThermal = Math.abs(alpha) * (tp - tref) * prated;
+  const pResistive = Math.pow(i, 2) * r;
+  const pOptical = pin * 0.10; // Default estimate baseline
+  const pMismatch = pmax * 0.05; // Default estimate baseline
+
+  document.getElementById('r-sl-thermal').innerText = pThermal.toFixed(2) + ' W';
+  document.getElementById('r-sl-resist').innerText = pResistive.toFixed(2) + ' W';
+  document.getElementById('r-sl-optical').innerText = pOptical.toFixed(2) + ' W';
+  document.getElementById('r-sl-mismatch').innerText = pMismatch.toFixed(2) + ' W';
+  document.getElementById('result-sunny-loss').classList.add('show');
+}
+
+function calcCloudy() {
+  const vmp = +document.getElementById('c_vmp').value;
+  const imp = +document.getElementById('c_imp').value;
+  const voc = +document.getElementById('c_voc').value;
+  const isc = +document.getElementById('c_isc').value;
+  const e = +document.getElementById('c_e').value;
+  const a = +document.getElementById('c_a').value;
+
+  const ff = (vmp * imp) / (voc * isc);
+  const pin = e * a;
+  const pout = voc * isc * ff;
+  const eta = (pout / pin) * 100;
+
+  document.getElementById('r-c-ff').innerText = ff.toFixed(4);
+  document.getElementById('r-c-pin').innerText = pin.toFixed(2) + ' W';
+  document.getElementById('r-c-pout').innerText = pout.toFixed(2) + ' W';
+  document.getElementById('r-c-eta').innerText = eta.toFixed(2) + ' %';
+  document.getElementById('result-cloudy').classList.add('show');
+}
+
+function calcCloudyLoss() {
+  const alpha = +document.getElementById('cl_alpha').value;
+  const tp = +document.getElementById('cl_tpanel').value;
+  const tref = +document.getElementById('cl_tref').value;
+  const prated = +document.getElementById('cl_prated').value;
+  const psunny = +document.getElementById('cl_psunny').value;
+  const pcloudy = +document.getElementById('cl_pcloudy').value;
+  const t = +document.getElementById('cl_t').value;
+  
+  document.getElementById('r-cl-thermal').innerText = (Math.abs(alpha) * (tp - tref) * prated).toFixed(2) + ' W';
+  document.getElementById('r-cl-weather').innerText = (psunny - pcloudy).toFixed(2) + ' W';
+  document.getElementById('r-cl-degrade').innerText = (0.007 * prated * t).toFixed(2) + ' W';
+  document.getElementById('result-cloudy-loss').classList.add('show');
+}
+
+function calcStdCool() {
+  const pstd = +document.getElementById('sc_pmaxstd').value;
+  const pcool = +document.getElementById('sc_pmaxcool').value;
+  const tstd = +document.getElementById('sc_tstd').value;
+  const tcool = +document.getElementById('sc_tcool').value;
+
+  document.getElementById('r-sc-dp').innerText = (pcool - pstd).toFixed(2) + ' W';
+  document.getElementById('r-sc-gain').innerText = (((pcool - pstd) / pstd) * 100).toFixed(2) + ' %';
+  document.getElementById('r-sc-dt').innerText = (tstd - tcool).toFixed(1) + ' °C';
+  document.getElementById('result-stdcool').classList.add('show');
+}
+
+function calcEnviro() {
+  const lux = +document.getElementById('en_lux').value;
+  const prated = +document.getElementById('en_prated').value;
+  const gamma = +document.getElementById('en_gamma').value;
+  const tpanel = +document.getElementById('en_tpanel').value;
+  const tstc = +document.getElementById('en_tstc').value;
+
+  document.getElementById('r-en-eest').innerText = (lux * 0.0079).toFixed(2) + ' W/m²';
+  document.getElementById('r-en-pactual').innerText = (prated * (1 + gamma * (tpanel - tstc))).toFixed(2) + ' W';
+  document.getElementById('result-enviro').classList.add('show');
+}
+
+function calcSystem() {
+  const pac = +document.getElementById('sy_pac').value;
+  const pdc = +document.getElementById('sy_pdc').value;
+  const i = +document.getElementById('sy_i').value;
+  const rho = +document.getElementById('sy_rho').value;
+  const len = +document.getElementById('sy_len').value;
+  const a = +document.getElementById('sy_a').value;
+
+  document.getElementById('r-sy-etainv').innerText = ((pac / pdc) * 100).toFixed(2) + ' %';
+  document.getElementById('r-sy-lcable').innerText = ((Math.pow(i, 2) * rho * len) / (a * 1e-6)).toFixed(5) + ' W';
+  document.getElementById('result-system').classList.add('show');
+}
+
+function calcPlant() {
+  const act = +document.getElementById('pl_actual').value;
+  const theory = +document.getElementById('pl_theory').value;
+  const dc = +document.getElementById('pl_dcenergy').value;
+  const cap = +document.getElementById('pl_cap').value;
+  const cost = +document.getElementById('pl_cost').value;
+  const life = +document.getElementById('pl_lifeen').value;
+
+  document.getElementById('r-pl-pr').innerText = ((act / theory) * 100).toFixed(2) + ' %';
+  document.getElementById('r-pl-ya').innerText = (dc / cap).toFixed(2) + ' kWh/kWp';
+  document.getElementById('r-pl-lcoe').innerText = '$ ' + (cost / life).toFixed(4);
+  document.getElementById('result-plant').classList.add('show');
+}
+
+function calcBattery() {
+  const load = +document.getElementById('bt_load').value;
+  const days = +document.getElementById('bt_days').value;
+  const dod = +document.getElementById('bt_dod').value;
+  const eta = +document.getElementById('bt_eta').value;
+  const isc = +document.getElementById('bt_isc').value;
+
+  document.getElementById('r-bt-ebat').innerText = ((load * days) / (dod * eta)).toFixed(2) + ' kWh';
+  document.getElementById('r-bt-icc').innerText = (isc * 1.25).toFixed(2) + ' A';
+  document.getElementById('result-battery').classList.add('show');
+}
+</script>
+</body>
+</html>
